@@ -203,10 +203,18 @@ body {
   background: #0a0a0a;
   color: #f0f0f0;
   min-height: 100vh;
+  margin: 0;
+}
+
+#app {
+  min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 1.5rem;
+  box-sizing: border-box;
+  border: none;
+  width: 100%;
 }
 
 .container {
