@@ -13,8 +13,8 @@ python -m venv .venv
 . .venv/bin/activate
 pip install -r requirements.txt
 
-# Optional (enables real trash-talk)
-export ANTHROPIC_API_KEY="..."
+# Optional (enables real AI villain)
+export OPENROUTER_API_KEY="..."
 
 uvicorn app.main:app --reload --port 8000
 ```
@@ -33,4 +33,4 @@ npm run dev
 ### Notes
 
 - **SQLite file**: `backend/xo.sqlite3` (created on first backend start)
-- **API key**: set `ANTHROPIC_API_KEY` (no key -> fallback insults)
+- **API key**: set `OPENROUTER_API_KEY` (no key -> fallback insults + minimax moves)

@@ -12,6 +12,7 @@ from app.api.schemas import (
     ChatRequest,
     ChatResponse,
     CreateGameResponse,
+    GameListResponse,
     TurnRequest,
     TurnResponse,
 )
@@ -19,7 +20,7 @@ from app.api.utils import game_state, msg_out
 from app.db.init_db import init_db
 from app.db.models import Game, Message, Move
 from app.db.session import db_session
-from app.game.engine import apply_move, best_move, check_winner, parse_board
+from app.game.engine import apply_move, best_move, check_winner, legal_moves, parse_board
 from app.llm.provider import villain_llm
 from app.settings import settings
 
@@ -99,6 +100,24 @@ def health() -> dict:
     return {"ok": True, "llmEnabled": villain_llm.enabled()}
 
 
+@app.get("/api/games", response_model=GameListResponse)
+def list_games(request: Request, limit: int = 30, db: Session = Depends(get_db)) -> dict:
+    _rate_limit(request)
+    limit = max(1, min(100, int(limit)))
+    games = db.scalars(select(Game).order_by(Game.created_at.desc()).limit(limit)).all()
+    return {
+        "games": [
+            {
+                "gameId": g.id,
+                "createdAt": g.created_at.isoformat(),
+                "status": g.status,
+                "winner": g.winner,
+            }
+            for g in games
+        ]
+    }
+
+
 @app.post("/api/games", response_model=CreateGameResponse)
 async def create_game(request: Request, db: Session = Depends(get_db)) -> dict:
     _rate_limit(request)
@@ -161,7 +180,14 @@ async def take_turn(game_id: str, body: TurnRequest, request: Request, db: Sessi
     events.append(_villain(db, game, await villain_llm.comment("player_move"), situation="player_move"))
 
     # Villain plays
-    ai = best_move(game.board, villain="o")
+    cells = parse_board(game.board)
+    lm = legal_moves(game.board)
+    board_compact = "".join("." if c is None else c.upper() for c in cells)
+    chosen = await villain_llm.choose_move(board_compact=board_compact, legal_moves=lm)
+
+    ai = chosen.move if chosen else -1
+    if ai not in lm:
+        ai = best_move(game.board, villain="o")
     if ai < 0:
         _finish_game_if_needed(db, game)
         db.commit()
@@ -178,7 +204,10 @@ async def take_turn(game_id: str, body: TurnRequest, request: Request, db: Sessi
         db.commit()
         return {"state": game_state(game), "events": [msg_out(m) for m in events]}
 
-    events.append(_villain(db, game, await villain_llm.comment("villain_move"), situation="villain_move"))
+    if chosen and chosen.move == ai and chosen.text:
+        events.append(_villain(db, game, chosen.text, situation="villain_move"))
+    else:
+        events.append(_villain(db, game, await villain_llm.comment("villain_move"), situation="villain_move"))
     db.commit()
     return {"state": game_state(game), "events": [msg_out(m) for m in events]}
 

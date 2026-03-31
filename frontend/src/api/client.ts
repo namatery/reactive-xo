@@ -44,6 +44,17 @@ export async function getGame(gameId: string): Promise<{ state: GameState; messa
   return api(`/api/games/${encodeURIComponent(gameId)}`)
 }
 
+export type GameListItem = {
+  gameId: string
+  createdAt: string
+  status: 'active' | 'finished'
+  winner: Player | 'draw' | null
+}
+
+export async function listGames(limit = 30): Promise<{ games: GameListItem[] }> {
+  return api(`/api/games?limit=${encodeURIComponent(String(limit))}`)
+}
+
 export async function takeTurn(
   gameId: string,
   index: number,

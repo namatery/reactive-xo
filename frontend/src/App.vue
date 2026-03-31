@@ -2,16 +2,43 @@
 import { onMounted, ref } from 'vue'
 import Board from './components/Board.vue'
 import ChatPanel from './components/ChatPanel.vue'
-import { createGame, sendChat, takeTurn, type ChatMessage, type GameState } from './api/client'
+import GameHistory from './components/GameHistory.vue'
+import {
+  createGame,
+  getGame,
+  listGames,
+  sendChat,
+  takeTurn,
+  type ChatMessage,
+  type GameListItem,
+  type GameState,
+} from './api/client'
 
 const state = ref<GameState | null>(null)
 const messages = ref<ChatMessage[]>([])
+const games = ref<GameListItem[]>([])
 const busy = ref(false)
 const typing = ref(false)
 const error = ref<string | null>(null)
 
+const STORAGE_ACTIVE_GAME_ID = 'xo.activeGameId'
+
 function shortId(id: string) {
   return id.slice(0, 6)
+}
+
+function rememberGameId(gameId: string) {
+  try {
+    localStorage.setItem(STORAGE_ACTIVE_GAME_ID, gameId)
+  } catch {}
+}
+
+function loadRememberedGameId(): string | null {
+  try {
+    return localStorage.getItem(STORAGE_ACTIVE_GAME_ID)
+  } catch {
+    return null
+  }
 }
 
 function statusText() {
@@ -31,6 +58,32 @@ async function newGame() {
     const res = await createGame()
     state.value = res.state
     messages.value = res.messages
+    rememberGameId(res.state.gameId)
+    await refreshHistory()
+  } catch (e: any) {
+    error.value = e?.message ?? String(e)
+  } finally {
+    busy.value = false
+  }
+}
+
+async function refreshHistory() {
+  try {
+    const res = await listGames(40)
+    games.value = res.games
+  } catch (e: any) {
+    // non-fatal; keep UI usable
+  }
+}
+
+async function openGame(gameId: string) {
+  error.value = null
+  busy.value = true
+  try {
+    const res = await getGame(gameId)
+    state.value = res.state
+    messages.value = res.messages
+    rememberGameId(res.state.gameId)
   } catch (e: any) {
     error.value = e?.message ?? String(e)
   } finally {
@@ -49,6 +102,7 @@ async function move(index: number) {
     const res = await takeTurn(state.value.gameId, index)
     state.value = res.state
     messages.value = [...messages.value, ...res.events]
+    await refreshHistory()
   } catch (e: any) {
     error.value = e?.message ?? String(e)
   } finally {
@@ -74,12 +128,35 @@ async function chat(text: string) {
 }
 
 onMounted(() => {
-  void newGame()
+  void refreshHistory()
+  void (async () => {
+    const remembered = loadRememberedGameId()
+    if (remembered) {
+      try {
+        const res = await getGame(remembered)
+        state.value = res.state
+        messages.value = res.messages
+        return
+      } catch {
+        // if the game is gone or backend reset, fall through to create new
+      }
+    }
+    await newGame()
+  })()
 })
 </script>
 
 <template>
   <div class="container">
+    <GameHistory
+      class="history-col"
+      :games="games"
+      :current-game-id="state?.gameId ?? null"
+      :disabled="busy"
+      @open="openGame"
+      @refresh="refreshHistory"
+    />
+
     <div class="left">
       <div>
         <div class="title">X vs O</div>
@@ -134,13 +211,21 @@ body {
 
 .container {
   display: grid;
-  grid-template-columns: 1fr 320px;
+  grid-template-columns: 260px 1fr 320px;
   gap: 1.5rem;
   width: 100%;
-  max-width: 820px;
+  max-width: 1120px;
+  align-items: center;
 }
 
-.left { display: flex; flex-direction: column; align-items: center; gap: 1rem; }
+.left {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  height: 420px;
+}
 
 .title {
   font-family: 'Bebas Neue', sans-serif;
@@ -321,5 +406,6 @@ body {
 @media (max-width: 720px) {
   .container { grid-template-columns: 1fr; }
   .right { height: 320px; }
+  .left { height: auto; }
 }
 </style>

@@ -41,3 +41,14 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     events: list[ChatMessage]
 
+
+class GameListItem(BaseModel):
+    gameId: str
+    createdAt: str
+    status: str
+    winner: str | None = None
+
+
+class GameListResponse(BaseModel):
+    games: list[GameListItem]
+

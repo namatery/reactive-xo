@@ -8,9 +8,11 @@ class Settings(BaseSettings):
 
     database_url: str = "sqlite:///./xo.sqlite3"
 
-    # LLM (Anthropic)
-    anthropic_api_key: str | None = None
-    anthropic_model: str = "claude-sonnet-4-20250514"
+    # LLM (OpenRouter)
+    openrouter_api_key: str | None = None
+    openrouter_model: str = "anthropic/claude-3.7-sonnet"
+    openrouter_site_url: str | None = None
+    openrouter_app_name: str = "XO Villain AI"
 
     # Guardrails
     max_chat_chars: int = 300

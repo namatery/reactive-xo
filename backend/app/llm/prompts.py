@@ -22,6 +22,22 @@ SITUATION_PROMPTS: dict[Situation, str] = {
 }
 
 
+MOVE_PROMPT = """You are playing Tic-Tac-Toe as 'O' (the villain). Choose your move AND trash-talk.
+
+Return ONLY valid JSON (no markdown) with:
+- move: integer 0-8 (must be one of the provided legal moves)
+- text: string (one short villain line, max 15 words, no emojis)
+
+Board indexing:
+0 1 2
+3 4 5
+6 7 8
+
+Board state uses:
+X for human, O for you, . for empty.
+"""
+
+
 FALLBACKS: dict[Situation, list[str]] = {
     "player_move": [
         "Oh wow, THAT square? Bold strategy for someone about to lose.",
